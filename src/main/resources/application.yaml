@@ -21,7 +21,9 @@ spring:
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
       properties:
         enable.idempotence: true
-        delivery.timeout.ms: 120000
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
     consumer:
       group-id: transfer-executor-v1
       enable-auto-commit: false
@@ -33,6 +35,13 @@ spring:
     listener:
       ack-mode: manual_immediate
       missing-topics-fatal: true
+
+app:
+  outbox:
+    enabled: false
+    poll-delay: 1s
+    retry-backoff: 30s
+    ack-timeout: 15s
 
 server:
   shutdown: graceful

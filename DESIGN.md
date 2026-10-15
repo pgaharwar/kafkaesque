@@ -50,7 +50,13 @@ replicas and minimum ISR two, then validates these values on existing topics.
 Automatic topic creation is disabled. The API accepts validated transfer requests
 and stores each request and its outbox event in one database transaction. Transfer
 ID uniqueness handles concurrent duplicate submissions; conflicting ID reuse is
-rejected. Publishing, consumer execution and the other controls listed above
+rejected. The scheduled Spring Kafka publisher sends committed outbox JSON with
+the source-account key, then marks it published only after acknowledgment. It
+serializes dispatchers with a transaction-scoped advisory lock, retains failed
+rows for retry and records attempt counters. A Kafka acknowledgment followed by
+database failure can cause duplicate publication; isolated integration tests
+prove that replay uses the same business payload and event ID. Consumer
+execution and the other controls listed above
 are pending. This Compose file is a development environment, not a production
 deployment manifest.
 
@@ -79,7 +85,7 @@ application sends. The outbox foundation is introduced early because the agreed
 small-production design requires durable acceptance across Kafka outages.
 
 Progress: infrastructure, console producer/consumer, event validation, schema and
-transactional API acceptance are implemented. Next implement the outbox publisher
-using Spring Kafka, then consumer balance changes and deduplication. Follow with
+transactional API acceptance and the Spring Kafka outbox publisher are implemented.
+Next implement consumer balance changes and deduplication. Follow with
 crash/replay, retries/DLQ and outbox failure/recovery exercises. RabbitMQ and IBM MQ
 remain later practice modules.

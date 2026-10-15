@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public class TransferOutbox {
@@ -32,5 +33,28 @@ public class TransferOutbox {
                 VALUES (?, ?, 'TransferRequested', 1, 'transfer-requests', ?, CAST(? AS jsonb))
                 """, UUID.randomUUID(), event.transferId(), event.sourceAccountId(),
                 json.writeValueAsString(payload));
+    }
+
+    public Optional<PendingEvent> nextUnpublished() {
+        return jdbc.query("""
+                SELECT event_id, topic, record_key, payload::text AS payload
+                FROM outbox_events WHERE published_at IS NULL
+                ORDER BY created_at, event_id LIMIT 1 FOR UPDATE
+                """, (rs, row) -> new PendingEvent(rs.getObject("event_id", UUID.class),
+                rs.getString("topic"), rs.getString("record_key"), rs.getString("payload")))
+                .stream().findFirst();
+    }
+
+    public void markPublished(UUID eventId) {
+        int updated = jdbc.update("""
+                UPDATE outbox_events SET published_at = clock_timestamp()
+                WHERE event_id = ? AND published_at IS NULL
+                """, eventId);
+        if (updated != 1) {
+            throw new IllegalStateException("Outbox publication marker was not updated");
+        }
+    }
+
+    public record PendingEvent(UUID eventId, String topic, String key, String payload) {
     }
 }

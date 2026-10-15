@@ -46,8 +46,8 @@ docker compose exec -T postgres psql -U transfers -d transfers -f - < infra/post
 The health endpoint checks
 database connectivity. Readiness includes database health but does not yet
 verify Kafka connectivity. Kafka connectivity will be exercised when we add
-the producer and consumer. Transfer acceptance is implemented; publishing and
-transfer execution are pending.
+the consumer. Transfer acceptance and outbox publishing are implemented;
+transfer execution is pending. Publisher integration tests also verify Kafka connectivity.
 
 ## Accept a transfer
 
@@ -66,15 +66,51 @@ result without another outbox event. Reusing that ID with different details
 returns 409. Invalid fields return 400; missing accounts return 404.
 
 Acceptance records the transfer and its outbox event atomically. It does not
-reserve funds, change balances or publish to Kafka. The consumer will determine
+reserve funds or change balances. The scheduled publisher subsequently sends
+the committed outbox event to Kafka. The consumer will determine
 the execution outcome transactionally. Callers must retain and reuse the same
 transfer ID after an ambiguous HTTP outcome. Authentication and account ownership
 checks remain deployment requirements before exposing this API beyond local use.
 
-Run unit tests with `./mvnw test`. With local Compose PostgreSQL running, run
-`./mvnw verify -Pintegration-tests` for HTTP, concurrent duplicate and rollback
-tests. Integration tests create unique temporary account/transfer rows and remove
-them afterward. Use the local database only, never production credentials.
+Run unit tests with `./mvnw test`. With Docker running, run
+`./mvnw verify -Pintegration-tests` for HTTP, concurrent duplicate, rollback and
+Kafka publication tests. Testcontainers starts disposable PostgreSQL/Kafka
+instances; these tests do not use the Compose database or topic. The isolated
+Kafka broker tests application behavior, while the Compose cluster is used for
+three-replica durability/failover exercises.
+
+## Outbox publisher
+
+The local profile enables `app.outbox.enabled`. Other environments must enable
+it deliberately. One event is attempted per one-second polling interval, with a
+30-second pause after failure. These are initial small-volume settings to measure
+under load, not an established throughput target. One PostgreSQL transaction-
+scoped advisory lock serializes dispatchers across application instances.
+
+The publisher reads the oldest visible pending row by created_at/event_id,
+sends the stored JSON with record_key and an outbox-event-id header, waits for
+Kafka acknowledgment, then marks the row published and commits. The transaction
+holds a database connection and locks while awaiting Kafka; send blocking and
+acknowledgment waits are bounded. The publication marker does not mean the
+consumer executed the transfer.
+
+This is at-least-once delivery. If Kafka accepts an event but the publication
+marker fails to commit, the same event is sent again. Producer idempotence does
+not suppress that new application send. Consumer business deduplication is still
+required. An integration test proves this by failing the database marker after
+a real Kafka acknowledgment and observing two records with the same event ID.
+
+The dispatcher preserves its selected send order, and equal keys share a
+partition under stable partitioning. It does not establish a business order
+between concurrently accepted requests. Strict per-account business sequencing
+would need an explicit sequence and dispatch/consumer rules.
+
+Pending rows are retained indefinitely and are never silently skipped. An
+unpublishable oldest row blocks later rows until repaired; operations must monitor
+backlog age and size, not only HTTP health. Counters `outbox.publications` track
+published/failed attempts; production export, alerts, backlog gauges and published
+row cleanup remain to be added. A prolonged broker outage can leave the API healthy
+while the outbox grows.
 
 ## Topic provisioning
 

@@ -7,5 +7,9 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:29092,localhost:39092}
 
+app:
+  outbox:
+    enabled: true
+
 server:
   address: 127.0.0.1
