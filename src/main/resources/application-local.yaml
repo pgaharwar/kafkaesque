@@ -1,0 +1,11 @@
+# Local development only. Deployments supply credentials externally.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transfers}
+    username: ${DB_USERNAME:transfers}
+    password: ${DB_PASSWORD:transfers_local}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:29092,localhost:39092}
+
+server:
+  address: 127.0.0.1
