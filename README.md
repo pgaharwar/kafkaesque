@@ -43,11 +43,11 @@ Check the schema constraints without retaining test data:
 docker compose exec -T postgres psql -U transfers -d transfers -f - < infra/postgres/verify-schema.sql
 ```
 
-The health endpoint checks
-database connectivity. Readiness includes database health but does not yet
-verify Kafka connectivity. Kafka connectivity will be exercised when we add
-the consumer. Transfer acceptance and outbox publishing are implemented;
-transfer execution is pending. Publisher integration tests also verify Kafka connectivity.
+The health endpoint checks database connectivity. Readiness includes database
+health and whether the configured transfer listener is running normally. A
+running listener alone does not prove broker connectivity or acceptable lag;
+Kafka connectivity/failover and lag monitoring need separate checks. Transfer
+acceptance, publishing and consumer execution are implemented.
 
 ## Accept a transfer
 
@@ -111,6 +111,41 @@ backlog age and size, not only HTTP health. Counters `outbox.publications` track
 published/failed attempts; production export, alerts, backlog gauges and published
 row cleanup remain to be added. A prolonged broker outage can leave the API healthy
 while the outbox grows.
+
+## Transfer consumer
+
+The local profile enables `app.consumer.enabled`; deployments must opt in.
+The listener decodes the versioned event, validates it and checks the record key.
+The transactional execution service locks the accepted transfer, verifies that
+the event matches its stored business details and timestamp, then checks the
+stable processing marker. Unknown transfers and mismatched events fail without
+changing balances. Kafka is not an independent source of accepted requests.
+
+Execution locks both accounts in account-ID order, preventing concurrent
+overspending and avoiding opposite lock orders for reverse transfers. Debit,
+credit, final transfer status and deduplication marker commit in one database
+transaction. Insufficient funds or exceeding the destination's balance capacity
+is a final REJECTED outcome, with no balance changes. Replays of either final
+outcome return DUPLICATE without moving money again.
+
+The listener calls the separate transactional service, then acknowledges Kafka
+on the consumer thread with MANUAL_IMMEDIATE and auto-commit disabled. A crash
+between the database commit and offset commit can redeliver the event; the
+business marker prevents another execution. Changing Kafka consumer group does
+not reset the business deduplication namespace. Markers must survive any allowed
+replay horizon.
+
+Until retries/DLQ and operational recovery are implemented, a processing error
+stops the listener without skipping the failed record. Readiness returns DOWN
+and its HTTP endpoint returns 503. After repairing the cause, an operator must
+restart the listener/application. The durable outbox publisher can still run;
+consumer downtime does not erase events. Business rejections are acknowledged
+normally. `transfer.deliveries` counts acknowledged deliveries by outcome,
+including duplicates, rather than counting unique transfers.
+
+See docs/local-consumer-cutover.md for the one-time exclusion of our original
+console-only examples when enabling the local execution group. New invalid
+records are never automatically skipped.
 
 ## Topic provisioning
 

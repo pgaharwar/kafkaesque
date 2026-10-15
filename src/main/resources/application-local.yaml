@@ -8,6 +8,8 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19092,localhost:29092,localhost:39092}
 
 app:
+  consumer:
+    enabled: true
   outbox:
     enabled: true
 

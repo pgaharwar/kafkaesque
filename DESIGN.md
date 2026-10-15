@@ -56,7 +56,12 @@ serializes dispatchers with a transaction-scoped advisory lock, retains failed
 rows for retry and records attempt counters. A Kafka acknowledgment followed by
 database failure can cause duplicate publication; isolated integration tests
 prove that replay uses the same business payload and event ID. Consumer
-execution and the other controls listed above
+execution now commits balance changes, final outcome and a stable processing
+marker atomically, then the Kafka listener acknowledges. Invalid/unaccepted
+events stop the listener and fail readiness; business rejections commit and
+acknowledge normally. Dedicated tests cover rollback after debit, concurrent
+duplicates, overspending, opposite transfers, Kafka offset commits and malformed
+event handling. The other controls listed above
 are pending. This Compose file is a development environment, not a production
 deployment manifest.
 
@@ -85,7 +90,8 @@ application sends. The outbox foundation is introduced early because the agreed
 small-production design requires durable acceptance across Kafka outages.
 
 Progress: infrastructure, console producer/consumer, event validation, schema and
-transactional API acceptance and the Spring Kafka outbox publisher are implemented.
-Next implement consumer balance changes and deduplication. Follow with
+transactional API acceptance, Spring Kafka outbox publication and transactional
+consumer execution/deduplication are implemented. Next perform the deliberate
+consumer crash between database commit and acknowledgment. Follow with
 crash/replay, retries/DLQ and outbox failure/recovery exercises. RabbitMQ and IBM MQ
 remain later practice modules.

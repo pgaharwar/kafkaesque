@@ -42,7 +42,7 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
-        properties = "app.outbox.enabled=false")
+        properties = {"app.outbox.enabled=false", "app.consumer.enabled=false"})
 @ActiveProfiles("local")
 @Testcontainers
 class OutboxPublisherIT {

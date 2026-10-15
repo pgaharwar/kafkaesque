@@ -37,6 +37,8 @@ spring:
       missing-topics-fatal: true
 
 app:
+  consumer:
+    enabled: false
   outbox:
     enabled: false
     poll-delay: 1s
@@ -63,3 +65,4 @@ management:
           include:
             - readinessState
             - db
+            - transferConsumer

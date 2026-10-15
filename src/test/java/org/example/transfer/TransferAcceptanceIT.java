@@ -33,7 +33,7 @@ import static org.mockito.Mockito.doThrow;
 
 /** Opt-in tests against disposable PostgreSQL, independent of the running lab. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.outbox.enabled=false")
+        properties = {"app.outbox.enabled=false", "app.consumer.enabled=false"})
 @ActiveProfiles("local")
 @Testcontainers
 class TransferAcceptanceIT {
