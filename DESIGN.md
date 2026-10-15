@@ -47,7 +47,10 @@ user is not an appropriate application role for deployment.
 
 The topic initializer creates transfer-requests with three partitions, three
 replicas and minimum ISR two, then validates these values on existing topics.
-Automatic topic creation is disabled. Application implementation and the other controls listed above
+Automatic topic creation is disabled. The API accepts validated transfer requests
+and stores each request and its outbox event in one database transaction. Transfer
+ID uniqueness handles concurrent duplicate submissions; conflicting ID reuse is
+rejected. Publishing, consumer execution and the other controls listed above
 are pending. This Compose file is a development environment, not a production
 deployment manifest.
 
@@ -67,4 +70,16 @@ current project without deleting volumes, then use docker compose -f
 compose.combined.yaml up -d. Both projects use the same host ports and must not
 run simultaneously.
 
-Next: demonstrate keyed publishing and consuming, then build the application.
+## Alignment with the Kafka prep session
+
+Keep TransferRequested keyed by sourceAccountId, acknowledge only after consumer
+database commit, and prove replay safety through a deliberate crash between
+commit and acknowledgment. Producer idempotence does not deduplicate separate
+application sends. The outbox foundation is introduced early because the agreed
+small-production design requires durable acceptance across Kafka outages.
+
+Progress: infrastructure, console producer/consumer, event validation, schema and
+transactional API acceptance are implemented. Next implement the outbox publisher
+using Spring Kafka, then consumer balance changes and deduplication. Follow with
+crash/replay, retries/DLQ and outbox failure/recovery exercises. RabbitMQ and IBM MQ
+remain later practice modules.

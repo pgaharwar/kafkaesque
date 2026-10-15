@@ -46,7 +46,35 @@ docker compose exec -T postgres psql -U transfers -d transfers -f - < infra/post
 The health endpoint checks
 database connectivity. Readiness includes database health but does not yet
 verify Kafka connectivity. Kafka connectivity will be exercised when we add
-the producer and consumer. No transfer execution is implemented yet.
+the producer and consumer. Transfer acceptance is implemented; publishing and
+transfer execution are pending.
+
+## Accept a transfer
+
+Create local practice accounts explicitly (this preserves existing balances):
+
+```bash
+docker compose exec -T postgres psql -U transfers -d transfers -f - < infra/postgres/seed-local-accounts.sql
+curl -i http://localhost:8080/api/transfers \
+  -H 'Content-Type: application/json' \
+  -d '{"transferId":"api-T100","sourceAccountId":"account-A","destinationAccountId":"account-B","amount":"25.00","currency":"USD"}'
+```
+
+A new request returns HTTP 202 with PENDING status after the database transaction
+commits. The same transfer ID and business details return HTTP 200 and the stored
+result without another outbox event. Reusing that ID with different details
+returns 409. Invalid fields return 400; missing accounts return 404.
+
+Acceptance records the transfer and its outbox event atomically. It does not
+reserve funds, change balances or publish to Kafka. The consumer will determine
+the execution outcome transactionally. Callers must retain and reuse the same
+transfer ID after an ambiguous HTTP outcome. Authentication and account ownership
+checks remain deployment requirements before exposing this API beyond local use.
+
+Run unit tests with `./mvnw test`. With local Compose PostgreSQL running, run
+`./mvnw verify -Pintegration-tests` for HTTP, concurrent duplicate and rollback
+tests. Integration tests create unique temporary account/transfer rows and remove
+them afterward. Use the local database only, never production credentials.
 
 ## Topic provisioning
 

@@ -22,9 +22,10 @@ content must be rejected by the application.
 
 Version 1 accepts USD only, positive amounts of at least 0.01 with at most two
 fractional digits and 17 integer digits. Use BigDecimal, never float/double.
-The intended database representation is NUMERIC(19,2). The wire contract uses
-a decimal string; configure and test JSON serialization before implementing
-the publisher, since Java annotations alone do not enforce this wire format.
+The database representation is NUMERIC(19,2). The wire contract uses a decimal
+string. TransferOutbox constructs the JSON fields explicitly, and the PostgreSQL
+integration test verifies the stored amount is a JSON string and the timestamp
+matches the accepted request. The publisher must send this stored payload.
 
 requestedAt is a UTC instant assigned when the service accepts the request.
 It is retained unchanged during retries. It does not define global processing
