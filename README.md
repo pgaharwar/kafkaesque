@@ -10,6 +10,28 @@ change with a descriptive message, and push it to the private kafkaesque GitHub
 repository. The first commit is a baseline of the work completed before Git was
 initialized. Do not commit local secrets or generated build output.
 
+## Package structure
+
+The transfer feature is organized by responsibility under `org.example.transfer`:
+
+```text
+transfer/
+  api/                  REST controller and HTTP exception mapping
+  model/                Request, response and event records
+  service/              Transactional acceptance and execution
+  persistence/          Account balance and outbox database operations
+  messaging/
+    publisher/          Kafka sender, outbox dispatcher and scheduling
+    listener/           Kafka listener and event decoding
+  config/               Kafka consumer error handling configuration
+  health/               Consumer readiness contributor
+  exception/            Shared application exceptions
+```
+
+Tests mirror these packages. The listener calls the service through Spring's
+transaction proxy, so the database commit completes before Kafka acknowledgment.
+The publisher's dispatch transaction remains separate from its scheduling bean.
+
 ## Local development
 
 Start Docker Desktop, then run:

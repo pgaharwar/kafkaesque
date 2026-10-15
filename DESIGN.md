@@ -39,6 +39,11 @@ Three topic partitions are a starting value to validate by load testing.
 
 ## Current local implementation
 
+Java classes stay grouped within the transfer feature, with api, model, service,
+persistence, messaging.publisher, messaging.listener, config, health and exception
+subpackages. Tests mirror that structure. Package boundaries preserve the
+separate Spring beans required for transactional service and dispatcher calls.
+
 Compose currently uses three dedicated controllers (IDs 1–3) and three brokers
 (IDs 4–6) on one Mac,
 plaintext listeners bound to loopback, a single PostgreSQL container and local
